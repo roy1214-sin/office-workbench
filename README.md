@@ -1,14 +1,14 @@
 # 企业内网 · 高效办公一体化工作台
 
-面向企业/机关的政务简约风一体化办公工作台，纯静态前端应用，**无需任何框架、无需构建、无需联网**。打开即用，内置丰富演示数据，数据通过浏览器 `localStorage` 持久化，刷新不丢失。
+面向企业/机关的政务简约风一体化办公工作台，纯原生前端（无框架、无构建）。内置一个基于 Python 3 标准库的简易后端，数据默认持久化在服务端 SQLite（`data.db`），可跨浏览器/多设备共享；后端不可用时自动降级为浏览器 `localStorage`，离线亦可运行。
 
 ## 一、项目简介
 
 本项目模拟"企业内网办公平台"，围绕任务督办、文档协同、会议管理、审批流转、台账统计等日常办公场景，提供 9 大功能模块，并通过「演示身份切换」体现普通员工 / 部门主管 / 管理员三种角色的权限分级差异。
 
 - 技术栈：原生 HTML + CSS + 原生 JavaScript（经典脚本 + 全局命名空间 `window.App`）
-- 无任何外部 CDN / 网络依赖，完全离线可运行
-- 数据层：`localStorage` + 首次自动写入的演示数据（seed）
+- 无任何外部 CDN / 网络依赖
+- 数据层：可选 Python 标准库后端（SQLite `data.db`）+ 前端 localStorage 兜底 + 首次自动写入演示数据（seed）
 - 路由：基于 `hash` 的单页视图切换
 
 ## 二、功能清单
@@ -28,10 +28,12 @@
 ```
 gov-office-workbench/
 ├── index.html                 # 入口页面，按依赖顺序引入脚本
+├── server.py                  # 简易后端：静态文件服务 + REST API（Python3 标准库）
+├── data.db                    # SQLite 数据文件（首次运行 server.py 后生成）
 ├── css/
 │   └── styles.css             # 全局样式（政务简约商务风）
 ├── js/
-│   ├── store.js               # 数据层：localStorage、CRUD、seed 演示数据、日志/消息工具
+│   ├── store.js               # 数据层：localStorage + 后端同步（降级兜底）、CRUD、seed、日志/消息
 │   ├── auth.js                # 当前用户、角色、权限判断
 │   ├── components.js          # 公共组件：布局框架、Toast、模态框、确认框、表格/徽标、CSV、日期、全局搜索
 │   ├── router.js              # 基于 hash 的路由
@@ -51,17 +53,21 @@ gov-office-workbench/
 
 ## 四、运行方法
 
-本项目为纯静态站点，任选一种本地静态服务器即可（推荐 Python）：
+项目自带一个基于 Python 3 标准库的简易后端 `server.py`（同时提供静态文件服务与 REST API），推荐用它启动：
 
 ```bash
-# 进入项目目录后执行
-python3 -m http.server 8000
+# 进入项目目录后执行（端口默认 8000，绑定 0.0.0.0）
+python3 server.py 8000
 
 # 浏览器访问
 http://localhost:8000
 ```
 
-> 请通过本地 HTTP 服务访问，不要直接双击 `index.html` 以 `file://` 打开（部分浏览器的 localStorage 在此模式下行为不一致）。
+- 前端通过 `/api/state` 从后端读取整份应用状态，任何写操作后（约 250ms 防抖）自动 PUT 回后端。
+- 数据持久化在服务端 SQLite 文件 `data.db`（表 `kv`，键 `app_state`），**多浏览器 / 多设备访问同一后端即可共享同一份数据**。
+- 若只想用纯静态方式运行（`python3 -m http.server 8000`），页面会自动降级为使用浏览器 **localStorage** 本地存储，功能不受影响（但数据不跨设备共享）。
+- REST API：`GET /api/health`、`GET /api/state`、`PUT|POST /api/state`、`POST /api/reset`。
+
 > 页面按桌面端设计，建议窗口宽度 ≥ 1280px。
 
 ## 五、演示账号与角色说明
@@ -84,13 +90,10 @@ http://localhost:8000
 
 ## 六、数据与重置
 
-- 所有数据保存在浏览器 `localStorage`（键前缀 `govwork_`），刷新页面数据不丢失。
-- 首次打开自动写入演示数据；如需恢复初始演示数据，可在浏览器控制台执行：
-
-```js
-App.store.reset();
-location.reload();
-```
+- 使用 `server.py` 启动时，数据持久化在服务端 SQLite 文件 `data.db` 中，可跨浏览器 / 跨设备共享；后端不可用时前端会自动降级为浏览器 `localStorage`（键前缀 `govwork_`），刷新不丢失。
+- 重置数据：
+  - 服务端：调用 `POST /api/reset` 清空后端保存的状态；或在浏览器控制台执行 `App.store.reset(); location.reload();`（会重新生成演示数据并同步到后端）。
+  - 兼容旧方式：若为纯静态模式，可直接在控制台执行 `App.store.reset();` 后刷新。
 
 ## 七、说明
 

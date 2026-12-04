@@ -9,6 +9,9 @@
 
   var App = (window.App = window.App || {});
   var PREFIX = 'govwork_';
+  var API_BASE = '';
+  var _bootLoaded = false;
+  var _syncTimer = null;
 
   /* ---------- 基础工具 ---------- */
   function uid(prefix) {
@@ -30,11 +33,92 @@
   function write(key, value) {
     try {
       localStorage.setItem(PREFIX + key, JSON.stringify(value));
+      scheduleSync();
       return true;
     } catch (e) {
       console.error('[store] 写入失败', key, e);
       return false;
     }
+  }
+
+  /* ---------- 后端同步（后端不可用时自动降级为纯 localStorage） ---------- */
+  // 收集 localStorage 中所有 PREFIX 开头的键，返回 {短key: 解析后的值}
+  function snapshot() {
+    var out = {};
+    try {
+      for (var i = 0; i < localStorage.length; i++) {
+        var k = localStorage.key(i);
+        if (k && k.indexOf(PREFIX) === 0) {
+          var shortKey = k.slice(PREFIX.length);
+          try {
+            out[shortKey] = JSON.parse(localStorage.getItem(k));
+          } catch (e) {
+            out[shortKey] = localStorage.getItem(k);
+          }
+        }
+      }
+    } catch (e) {
+      console.warn('[store] snapshot 失败', e);
+    }
+    return out;
+  }
+
+  // 把整份状态 PUT 回后端；失败仅记录，不阻塞界面
+  function pushState() {
+    try {
+      var body = JSON.stringify(snapshot());
+      fetch(API_BASE + '/api/state', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: body
+      }).catch(function (err) {
+        console.error('[store] 同步到后端失败', err);
+      });
+    } catch (e) {
+      console.error('[store] 同步到后端失败', e);
+    }
+  }
+
+  // 防抖 ~250ms 触发同步，仅在启动加载完成后生效
+  function scheduleSync() {
+    if (_bootLoaded !== true) return;
+    if (_syncTimer) clearTimeout(_syncTimer);
+    _syncTimer = setTimeout(function () {
+      _syncTimer = null;
+      pushState();
+    }, 250);
+  }
+
+  // 启动时用同步 XHR 从后端加载状态；成功返回 true，否则 false
+  function loadFromBackend() {
+    try {
+      var xhr = new XMLHttpRequest();
+      xhr.open('GET', API_BASE + '/api/state', false);
+      xhr.send(null);
+      if (xhr.status >= 200 && xhr.status < 300) {
+        var text = xhr.responseText || '';
+        var obj = text ? JSON.parse(text) : null;
+        if (obj && typeof obj === 'object' && Object.keys(obj).length > 0) {
+          // 先删除本地所有 PREFIX 键
+          var toDelete = [];
+          for (var i = 0; i < localStorage.length; i++) {
+            var k = localStorage.key(i);
+            if (k && k.indexOf(PREFIX) === 0) toDelete.push(k);
+          }
+          toDelete.forEach(function (k) { localStorage.removeItem(k); });
+          // 再逐键写回 localStorage（直接写，避免触发同步）
+          Object.keys(obj).forEach(function (key) {
+            try {
+              localStorage.setItem(PREFIX + key, JSON.stringify(obj[key]));
+            } catch (e) { /* 忽略单键写入异常 */ }
+          });
+          return true;
+        }
+      }
+    } catch (e) {
+      console.warn('[store] 从后端加载失败，降级为浏览器本地存储', e);
+    }
+    return false;
   }
 
   /* ---------- 集合访问 ---------- */
@@ -407,11 +491,14 @@
 
   /* ---------- 初始化 ---------- */
   function init() {
-    if (!read('seeded', false)) {
+    var hadBackend = loadFromBackend();
+    _bootLoaded = true;
+    if (!hadBackend && !read('seeded', false)) {
       seed();
     }
     // 兼容：若 currentUserId 对应用户不存在则回退
     if (!find('users', getCurrentUserId())) setCurrentUserId('u_zhangwei');
+    if (!hadBackend) pushState();
   }
 
   function reset() {
@@ -420,6 +507,7 @@
     localStorage.removeItem(PREFIX + 'seeded');
     seed();
     console.log('[store] 数据已重置');
+    pushState();
   }
 
   /* ---------- 对外 API ---------- */
