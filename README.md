@@ -26,7 +26,7 @@
 ## 三、目录结构
 
 ```
-gov-office-workbench/
+office-workbench/
 ├── index.html                 # 入口页面，按依赖顺序引入脚本
 ├── server.py                  # 简易后端：静态文件服务 + REST API（Python3 标准库）
 ├── data.db                    # SQLite 数据文件（首次运行 server.py 后生成）
