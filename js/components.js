@@ -295,10 +295,6 @@
     });
 
     var user = App.auth.currentUser();
-    var userOpts = App.store.all('users').filter(function (u) { return u.active; }).map(function (u) {
-      return '<option value="' + u.id + '"' + (user && u.id === user.id ? ' selected' : '') + '>' +
-        C.escapeHtml(u.name) + ' · ' + roleLabel(u.role) + '</option>';
-    }).join('');
 
     root.innerHTML =
       '<div class="layout">' +
@@ -313,7 +309,10 @@
             '<div class="topbar-right">' +
               '<div class="search-box"><input id="global-search" type="text" placeholder="全局搜索：任务 / 文档 / 会议" autocomplete="off"></div>' +
               '<button id="bell-btn" class="bell-btn" type="button" title="消息中心">' + BELL_SVG + '<span id="bell-badge" class="bell-badge"></span></button>' +
-              '<div class="user-switch"><span class="user-label">演示身份</span><select id="user-switch">' + userOpts + '</select></div>' +
+              '<div class="user-switch">' +
+                '<span class="user-cell">' + C.avatar(user, 26) + ' <b>' + C.escapeHtml(user ? user.name : '') + '</b> <span class="muted">' + C.escapeHtml(roleLabel(user ? user.role : '')) + '</span></span>' +
+                '<button id="logout-btn" class="btn btn-ghost btn-sm" type="button">退出登录</button>' +
+              '</div>' +
             '</div>' +
           '</header>' +
           '<main id="view" class="view"></main>' +
@@ -324,13 +323,10 @@
     document.getElementById('bell-btn').onclick = function () {
       App.router.go('notifications');
     };
-    document.getElementById('user-switch').onchange = function (e) {
-      var id = e.target.value;
-      App.auth.login(id);
-      var u = App.auth.currentUser();
-      C.renderShell(root);
-      App.router.render();
-      C.toast('已切换为 ' + (u ? u.name : '') + '（' + roleLabel(u ? u.role : '') + '）', 'success');
+    var logoutBtn = document.getElementById('logout-btn');
+    if (logoutBtn) logoutBtn.onclick = function () {
+      App.auth.logout();
+      location.reload();
     };
     var search = document.getElementById('global-search');
     search.addEventListener('keydown', function (e) {
@@ -353,6 +349,47 @@
     var n = App.store.unreadCount(App.store.getCurrentUserId());
     if (n > 0) { badge.textContent = n > 99 ? '99+' : n; badge.style.display = 'inline-block'; }
     else { badge.style.display = 'none'; }
+  };
+
+  /* ---- 登录页 ---- */
+  C.renderLogin = function (root, onSuccess) {
+    root = root || document.getElementById('app');
+    root.innerHTML =
+      '<div class="login-wrap">' +
+        '<div class="login-card">' +
+          '<h1>企业内网 · 高效办公一体化工作台</h1>' +
+          '<p class="login-sub">请使用您的账号登录后进入工作台</p>' +
+          '<div class="login-field"><label>账号</label><input id="login-account" type="text" placeholder="请输入账号" autocomplete="username"></div>' +
+          '<div class="login-field"><label>密码</label><input id="login-password" type="password" placeholder="请输入密码" autocomplete="current-password"></div>' +
+          '<div class="login-err" id="login-err"></div>' +
+          '<button class="login-btn" id="login-btn" type="button">登 录</button>' +
+          '<div class="login-hint">演示账号：张伟/zhangwei（管理员）、李娜/lina（主管）、王强/wangqiang（员工），密码均为 123456</div>' +
+        '</div>' +
+      '</div>';
+
+    var acctEl = document.getElementById('login-account');
+    var pwdEl = document.getElementById('login-password');
+    var errEl = document.getElementById('login-err');
+    var btn = document.getElementById('login-btn');
+
+    function doLogin() {
+      var acct = (acctEl.value || '').trim();
+      var pwd = pwdEl.value || '';
+      errEl.textContent = '';
+      if (!acct || !pwd) { errEl.textContent = '请输入账号和密码'; return; }
+      btn.disabled = true;
+      var res = App.auth.login(acct, pwd);
+      btn.disabled = false;
+      if (res && res.ok) {
+        if (onSuccess) onSuccess();
+      } else {
+        errEl.textContent = (res && res.error) || '登录失败';
+      }
+    }
+    btn.onclick = doLogin;
+    acctEl.addEventListener('keydown', function (e) { if (e.key === 'Enter') doLogin(); });
+    pwdEl.addEventListener('keydown', function (e) { if (e.key === 'Enter') doLogin(); });
+    acctEl.focus();
   };
 
   /* ---- 全局搜索 ---- */

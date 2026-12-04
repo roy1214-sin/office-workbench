@@ -58,7 +58,8 @@
         '<label class="field"><span>姓名 *</span><input id="uf-name" type="text" value="' + C.escapeHtml(d.name || '') + '" placeholder="请输入姓名"></label>' +
         '<label class="field"><span>部门</span><input id="uf-dept" type="text" value="' + C.escapeHtml(d.dept || '') + '"></label>' +
         '<label class="field"><span>职位</span><input id="uf-title" type="text" value="' + C.escapeHtml(d.title || '') + '"></label>' +
-        '<label class="field"><span>账号</span><input id="uf-account" type="text" value="' + C.escapeHtml(d.account || '') + '" placeholder="选填，如 zhangsan"></label>' +
+        '<label class="field"><span>账号 *</span><input id="uf-account" type="text" value="' + C.escapeHtml(d.account || '') + '" placeholder="必填，如 zhangsan"></label>' +
+        '<label class="field"><span>密码</span><input id="uf-password" type="text" value="' + (isEdit ? '' : '123456') + '" placeholder="' + (isEdit ? '留空表示不修改' : '默认 123456') + '"></label>' +
         '<label class="field"><span>角色</span><select id="uf-role"' + (isSelf ? ' disabled' : '') + '>' + roleOpts + '</select></label>' +
         '<label class="field"><span>状态</span><select id="uf-active"' + (isSelf ? ' disabled' : '') + '>' + activeOpts + '</select></label>' +
       '</div>' +
@@ -76,6 +77,11 @@
             var dept = document.getElementById('uf-dept').value.trim();
             var title = document.getElementById('uf-title').value.trim();
             var account = document.getElementById('uf-account').value.trim();
+            if (!account) { C.toast('请输入账号', 'error'); return false; }
+            // 账号不可与现有用户重复
+            var dup = App.store.all('users').filter(function (x) { return !(isEdit && x.id === user.id); }).some(function (x) { return (x.account || '') === account; });
+            if (dup) { C.toast('账号已存在，请更换', 'error'); return false; }
+            var password = document.getElementById('uf-password').value;
             var role = document.getElementById('uf-role').value;
             var active = document.getElementById('uf-active').value === 'true';
 
@@ -88,14 +94,16 @@
                 C.toast('至少需保留一名启用中的管理员，操作已阻止', 'error');
                 return false;
               }
-              App.store.update('users', user.id, { name: name, dept: dept, title: title, account: account, role: role, active: active });
+              var patch = { name: name, dept: dept, title: title, account: account, role: role, active: active };
+              if (password) patch.password = password; // 留空表示不修改
+              App.store.update('users', user.id, patch);
               App.store.addLog('权限管理', '编辑用户', name, '更新用户：' + C.roleLabel(role) + '，' + (active ? '启用' : '停用'));
               C.toast('已保存用户信息', 'success');
             } else {
               var color = PALETTE[App.store.all('users').length % PALETTE.length];
               App.store.insert('users', {
                 id: App.store.uid('u'), name: name, dept: dept, title: title,
-                account: account, role: role, active: active, color: color
+                account: account, password: password || '123456', role: role, active: active, color: color
               });
               App.store.addLog('权限管理', '新增用户', name, '新增用户：' + C.roleLabel(role) + '，' + (active ? '启用' : '停用'));
               C.toast('已新增用户', 'success');

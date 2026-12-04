@@ -17,6 +17,8 @@ import os
 import sys
 import json
 import sqlite3
+import secrets
+import time
 import threading
 from urllib.parse import urlparse, unquote
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -47,6 +49,11 @@ CONTENT_TYPES = {
 
 # SQLite 并发保护：多线程下串行访问数据库，避免写入冲突
 _db_lock = threading.Lock()
+
+# 内存会话表：token -> {userId, expires}
+SESSIONS = {}
+_sessions_lock = threading.Lock()
+SESSION_TTL = 8 * 3600  # 8 小时
 
 
 # ---------------------------------------------------------------------------
@@ -92,6 +99,51 @@ def db_reset():
             conn.commit()
         finally:
             conn.close()
+
+
+# ---------------------------------------------------------------------------
+# 用户 / 会话辅助
+# ---------------------------------------------------------------------------
+def _load_users():
+    """从保存的整份状态中解析出 users 列表。"""
+    state = db_get_state()
+    if not state:
+        return []
+    try:
+        obj = json.loads(state)
+        if isinstance(obj, dict) and isinstance(obj.get('users'), list):
+            return obj['users']
+    except Exception:  # noqa: BLE001
+        pass
+    return []
+
+
+def _find_user_by_account(account):
+    for u in _load_users():
+        if u.get('account') == account:
+            return u
+    return None
+
+
+def _find_user_by_id(user_id):
+    for u in _load_users():
+        if u.get('id') == user_id:
+            return u
+    return None
+
+
+def _public_user(u):
+    """对外返回的用户信息（不含密码）。"""
+    return {
+        'id': u.get('id'),
+        'name': u.get('name'),
+        'role': u.get('role'),
+        'dept': u.get('dept'),
+        'title': u.get('title'),
+        'account': u.get('account'),
+        'color': u.get('color'),
+        'active': u.get('active', True),
+    }
 
 
 # ---------------------------------------------------------------------------
@@ -154,6 +206,9 @@ class Handler(BaseHTTPRequestHandler):
             else:
                 self._send_json({})
             return
+        if path == '/api/session':
+            self._handle_session()
+            return
         if path.startswith('/api/'):
             self._send_json({'error': 'not found'}, 404)
             return
@@ -181,10 +236,69 @@ class Handler(BaseHTTPRequestHandler):
         if path == '/api/health':
             self._send_json({'ok': True})
             return
+        if path == '/api/login':
+            self._handle_login()
+            return
+        if path == '/api/logout':
+            self._handle_logout()
+            return
         if path.startswith('/api/'):
             self._send_json({'error': 'not found'}, 404)
             return
         self._send_json({'error': 'method not allowed'}, 405)
+
+    # ---- 登录 / 会话 ----
+    def _handle_login(self):
+        raw = self._read_body()
+        try:
+            data = json.loads(raw.decode('utf-8')) if raw else {}
+        except Exception:  # noqa: BLE001
+            data = {}
+        if not isinstance(data, dict):
+            data = {}
+        account = str(data.get('account', '') or '')
+        password = str(data.get('password', '') or '')
+
+        user = _find_user_by_account(account)
+        if not user or user.get('password') != password:
+            self._send_json({'ok': False, 'error': '账号或密码错误'}, 401)
+            return
+        if user.get('active') is False:
+            self._send_json({'ok': False, 'error': '账号已停用'}, 403)
+            return
+
+        token = secrets.token_hex(16)
+        with _sessions_lock:
+            SESSIONS[token] = {'userId': user.get('id'), 'expires': time.time() + SESSION_TTL}
+        self._send_json({'ok': True, 'token': token, 'user': _public_user(user)})
+
+    def _handle_session(self):
+        token = self.headers.get('X-Token', '') or ''
+        now = time.time()
+        user_id = None
+        with _sessions_lock:
+            sess = SESSIONS.get(token)
+            if sess and sess.get('expires', 0) > now:
+                user_id = sess.get('userId')
+            elif token in SESSIONS:
+                SESSIONS.pop(token, None)
+
+        if not user_id:
+            self._send_json({'ok': False}, 401)
+            return
+        user = _find_user_by_id(user_id)
+        if not user:
+            with _sessions_lock:
+                SESSIONS.pop(token, None)
+            self._send_json({'ok': False}, 401)
+            return
+        self._send_json({'ok': True, 'user': _public_user(user)})
+
+    def _handle_logout(self):
+        token = self.headers.get('X-Token', '') or ''
+        with _sessions_lock:
+            SESSIONS.pop(token, None)
+        self._send_json({'ok': True})
 
     # ---- 状态写入 ----
     def _handle_state_write(self):
@@ -216,6 +330,13 @@ class Handler(BaseHTTPRequestHandler):
         if full != BASE_DIR and not full.startswith(BASE_DIR + os.sep):
             self._send_json({'error': 'forbidden'}, 403)
             return
+
+        # 禁止直接下载后端源码与数据库文件
+        name = os.path.basename(full)
+        if name in ('server.py', 'data.db') or name.startswith('data.db'):
+            self._send_json({'error': 'forbidden'}, 403)
+            return
+
         if not os.path.isfile(full):
             self._send_json({'error': 'not found'}, 404)
             return

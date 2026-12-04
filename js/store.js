@@ -234,12 +234,12 @@
   function seed() {
     /* ---- 用户 ---- */
     var users = [
-      { id: 'u_zhangwei', name: '张伟', role: 'admin', dept: '综合部', title: '办公室主任', active: true, color: '#1f3a5f' },
-      { id: 'u_lina', name: '李娜', role: 'manager', dept: '综合部', title: '综合部主管', active: true, color: '#2b5c8a' },
-      { id: 'u_wangqiang', name: '王强', role: 'employee', dept: '综合部', title: '综合专员', active: true, color: '#3a8fb7' },
-      { id: 'u_zhaomin', name: '赵敏', role: 'employee', dept: '综合部', title: '行政专员', active: true, color: '#4a9c8c' },
-      { id: 'u_liulei', name: '刘磊', role: 'employee', dept: '技术部', title: '平台工程师', active: true, color: '#7a5c9c' },
-      { id: 'u_sunli', name: '孙丽', role: 'manager', dept: '技术部', title: '技术部主管', active: true, color: '#b7791f' }
+      { id: 'u_zhangwei', name: '张伟', role: 'admin', dept: '综合部', title: '办公室主任', active: true, color: '#1f3a5f', account: 'zhangwei', password: '123456' },
+      { id: 'u_lina', name: '李娜', role: 'manager', dept: '综合部', title: '综合部主管', active: true, color: '#2b5c8a', account: 'lina', password: '123456' },
+      { id: 'u_wangqiang', name: '王强', role: 'employee', dept: '综合部', title: '综合专员', active: true, color: '#3a8fb7', account: 'wangqiang', password: '123456' },
+      { id: 'u_zhaomin', name: '赵敏', role: 'employee', dept: '综合部', title: '行政专员', active: true, color: '#4a9c8c', account: 'zhaomin', password: '123456' },
+      { id: 'u_liulei', name: '刘磊', role: 'employee', dept: '技术部', title: '平台工程师', active: true, color: '#7a5c9c', account: 'liulei', password: '123456' },
+      { id: 'u_sunli', name: '孙丽', role: 'manager', dept: '技术部', title: '技术部主管', active: true, color: '#b7791f', account: 'sunli', password: '123456' }
     ];
 
     /* ---- 看板 ---- */

@@ -6,6 +6,8 @@
 
   var App = (window.App = window.App || {});
   var auth = (App.auth = {});
+  // 登录 token 存储键（不使用 govwork_ 前缀，避免被 store 的 snapshot 同步进后端状态）
+  var TOKEN_KEY = 'gwauth_token';
 
   // 各菜单可见角色
   var MENU_ROLES = {
@@ -47,13 +49,74 @@
     return u ? u.name : '未知用户';
   };
 
-  // 切换演示身份
-  auth.login = function (id) {
-    var u = auth.userById(id);
-    if (!u) return false;
-    App.store.setCurrentUserId(id);
-    App.store.addLog('系统', '切换身份', '用户', '切换当前登录用户为 ' + u.name);
-    return true;
+  /* ---------- 登录 / 会话（走后端校验） ---------- */
+  auth.getToken = function () {
+    try { return localStorage.getItem(TOKEN_KEY); } catch (e) { return null; }
+  };
+  auth.setToken = function (t) {
+    try { localStorage.setItem(TOKEN_KEY, t); } catch (e) { console.error('[auth] 保存 token 失败', e); }
+  };
+  auth.clearToken = function () {
+    try { localStorage.removeItem(TOKEN_KEY); } catch (e) { /* ignore */ }
+  };
+
+  // 账号密码登录：同步 XHR 调用 POST /api/login
+  auth.login = function (account, password) {
+    try {
+      var xhr = new XMLHttpRequest();
+      xhr.open('POST', '/api/login', false);
+      xhr.setRequestHeader('Content-Type', 'application/json');
+      xhr.send(JSON.stringify({ account: account, password: password }));
+      var body = {};
+      try { body = xhr.responseText ? JSON.parse(xhr.responseText) : {}; } catch (e) { body = {}; }
+      if (xhr.status === 200 && body && body.ok) {
+        auth.setToken(body.token);
+        App.store.setCurrentUserId(body.user.id);
+        App.store.addLog('系统', '登录', body.user.name, '用户登录系统');
+        return { ok: true, user: body.user };
+      }
+      return { ok: false, error: (body && body.error) || '登录失败' };
+    } catch (e) {
+      console.error('[auth] 登录失败', e);
+      return { ok: false, error: '无法连接服务器' };
+    }
+  };
+
+  // 用已保存 token 校验会话并恢复登录；失败返回 null
+  auth.checkSession = function () {
+    var token = auth.getToken();
+    if (!token) return null;
+    try {
+      var xhr = new XMLHttpRequest();
+      xhr.open('GET', '/api/session', false);
+      xhr.setRequestHeader('X-Token', token);
+      xhr.send(null);
+      if (xhr.status === 200) {
+        var body = xhr.responseText ? JSON.parse(xhr.responseText) : {};
+        if (body && body.ok && body.user) {
+          App.store.setCurrentUserId(body.user.id);
+          return body.user;
+        }
+      }
+      auth.clearToken();
+      return null;
+    } catch (e) {
+      console.error('[auth] 会话校验失败', e);
+      return null;
+    }
+  };
+
+  auth.logout = function () {
+    var token = auth.getToken();
+    try {
+      var xhr = new XMLHttpRequest();
+      xhr.open('POST', '/api/logout', false);
+      if (token) xhr.setRequestHeader('X-Token', token);
+      xhr.send(null);
+    } catch (e) {
+      console.error('[auth] 登出请求失败', e);
+    }
+    auth.clearToken();
   };
 
   auth.canSeeMenu = function (key) {

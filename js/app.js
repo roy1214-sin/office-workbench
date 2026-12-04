@@ -12,6 +12,20 @@
     } catch (e) {
       console.error('[app] 初始化数据失败:', e);
     }
+    var user = null;
+    try {
+      user = App.auth.checkSession();
+    } catch (e) {
+      console.error('[app] 会话校验失败', e);
+    }
+    if (user) {
+      startApp();
+    } else {
+      showLogin();
+    }
+  }
+
+  function startApp() {
     try {
       App.components.renderShell(document.getElementById('app'));
       App.router.start();
@@ -21,6 +35,10 @@
       var app = document.getElementById('app');
       if (app) app.innerHTML = '<div class="empty-state">应用启动失败：' + (e && e.message ? e.message : e) + '</div>';
     }
+  }
+
+  function showLogin() {
+    App.components.renderLogin(document.getElementById('app'), startApp);
   }
 
   if (document.readyState === 'loading') {
