@@ -148,8 +148,10 @@
   C.daysLeft = function (due) {
     var d = toDate(due);
     if (!d) return null;
-    var dueEnd = new Date(d.getFullYear(), d.getMonth(), d.getDate(), 23, 59, 59);
-    return Math.ceil((dueEnd.getTime() - new Date().getTime()) / 86400000);
+    var now = new Date();
+    var today0 = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+    var due0 = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+    return Math.round((due0 - today0) / 86400000);
   };
   C.isOverdue = function (task) {
     if (!task || task.status === 'done' || !task.due) return false;
