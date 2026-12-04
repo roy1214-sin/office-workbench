@@ -100,3 +100,8 @@ http://localhost:8000
 - 日期格式使用原生 `input[type=date]` / `datetime-local`。
 - 所有增删改、审批、登录等操作都会写入操作日志；关键动作会给相关用户发送站内消息。
 - 代码按模块拆分，`window.App` 下挂载 `store`、`auth`、`components`、`router`、`views`，各视图通过 `App.router.register` 注册。
+
+## 相关文档
+
+- [部署文档](docs/部署文档.md)：环境要求、启动、后端 API、数据备份、生产部署（systemd/Nginx）与安全建议
+- [使用文档](docs/使用文档.md)：登录、九大功能模块操作说明、角色权限矩阵与常见问题
