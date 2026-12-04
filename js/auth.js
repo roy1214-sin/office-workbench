@@ -6,8 +6,8 @@
 
   var App = (window.App = window.App || {});
   var auth = (App.auth = {});
-  // 登录 token 存储键（不使用 govwork_ 前缀，避免被 store 的 snapshot 同步进后端状态）
-  var TOKEN_KEY = 'gwauth_token';
+  // 登录 token 存储键（不使用 officework_ 前缀，避免被 store 的 snapshot 同步进后端状态）
+  var TOKEN_KEY = 'office_auth_token';
 
   // 各菜单可见角色
   var MENU_ROLES = {

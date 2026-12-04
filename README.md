@@ -90,7 +90,7 @@ http://localhost:8000
 
 ## 六、数据与重置
 
-- 使用 `server.py` 启动时，数据持久化在服务端 SQLite 文件 `data.db` 中，可跨浏览器 / 跨设备共享；后端不可用时前端会自动降级为浏览器 `localStorage`（键前缀 `govwork_`），刷新不丢失。
+- 使用 `server.py` 启动时，数据持久化在服务端 SQLite 文件 `data.db` 中，可跨浏览器 / 跨设备共享；后端不可用时前端会自动降级为浏览器 `localStorage`（键前缀 `officework_`），刷新不丢失。
 - 重置数据：
   - 服务端：调用 `POST /api/reset` 清空后端保存的状态；或在浏览器控制台执行 `App.store.reset(); location.reload();`（会重新生成演示数据并同步到后端）。
   - 兼容旧方式：若为纯静态模式，可直接在控制台执行 `App.store.reset();` 后刷新。

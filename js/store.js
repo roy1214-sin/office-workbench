@@ -8,7 +8,7 @@
   'use strict';
 
   var App = (window.App = window.App || {});
-  var PREFIX = 'govwork_';
+  var PREFIX = 'officework_';
   var API_BASE = '';
   var _bootLoaded = false;
   var _syncTimer = null;
